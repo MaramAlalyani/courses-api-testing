@@ -1,0 +1,9 @@
+case,email,password,expectedStatus,expectedMessage
+Empty email,,Test@1234,400,Email and password are required
+Empty password,user.a@test.com,,400,Email and password are required
+Spaces-only password,user.b@test.com,"   ",400,Email and password are required
+Invalid email format,notanemail,Test@1234,400,Email format is invalid
+Email without domain,user@,Test@1234,400,Email format is invalid
+Password too short,user.c@test.com,12,400,Password is too short
+Email with a space,maram @test.com,Test@1234,400,Email format is invalid
+Email without .com,maram@test,Test@1234,400,Email format is invalid

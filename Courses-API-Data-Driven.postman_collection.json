@@ -1,0 +1,68 @@
+{
+  "info": {
+    "name": "Courses API - Data-Driven",
+    "description": "Runs the same register request with many invalid inputs from postman/data/register-invalid-data.csv.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Register with invalid data",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "register"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Values come from the CSV file (one row per iteration)",
+              "const testCase = pm.iterationData.get(\"case\");",
+              "const expectedStatus = Number(pm.iterationData.get(\"expectedStatus\"));",
+              "const expectedMessage = pm.iterationData.get(\"expectedMessage\");",
+              "",
+              "pm.test(testCase + \" - status code is \" + expectedStatus, function () {",
+              "    pm.response.to.have.status(expectedStatus);",
+              "});",
+              "",
+              "pm.test(testCase + \" - error message is correct\", function () {",
+              "    pm.expect(pm.response.json()).to.eql(expectedMessage);",
+              "});",
+              "",
+              "pm.test(testCase + \" - no access token is returned\", function () {",
+              "    pm.expect(pm.response.text()).to.not.include(\"accessToken\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

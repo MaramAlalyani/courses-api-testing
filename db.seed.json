@@ -1,0 +1,8 @@
+{
+  "users": [],
+  "courses": [
+    { "id": 1, "title": "Postman Basics", "instructor": "QAcart", "price": 100 },
+    { "id": 2, "title": "JMeter for Beginners", "instructor": "Mariam", "price": 150 },
+    { "id": 3, "title": "ISTQB Foundation", "instructor": "ISTQB", "price": 200 }
+  ]
+}

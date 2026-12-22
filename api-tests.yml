@@ -1,0 +1,48 @@
+name: API Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * *" # every day at 06:00 UTC
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start the API server
+        run: |
+          npm run start:api &
+          npx wait-on http://localhost:3000/courses --timeout 30000
+
+      - name: Run the functional API tests
+        run: npm test
+
+      - name: Run the data-driven tests
+        run: npm run test:data
+
+      # These tests are expected to fail until the bugs in docs/bug-reports.md are fixed.
+      - name: Run the bug-hunting tests (known bugs)
+        continue-on-error: true
+        run: npm run test:bugs
+
+      - name: Upload the HTML reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-reports
+          path: reports/

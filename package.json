@@ -1,0 +1,20 @@
+{
+  "name": "courses-api-testing",
+  "version": "1.0.0",
+  "description": "API testing project for a Courses REST API using Postman and Newman",
+  "scripts": {
+    "reset": "node -e \"require('fs').copyFileSync('api/db.seed.json','api/db.json')\"",
+    "start:api": "npm run reset && json-server-auth api/db.json -r api/routes.json --port 3000",
+    "test": "newman run postman/Courses-API.postman_collection.json -e postman/Local.postman_environment.json -r cli,htmlextra --reporter-htmlextra-export reports/api-tests.html",
+    "test:data": "newman run postman/Courses-API-Data-Driven.postman_collection.json -e postman/Local.postman_environment.json -d postman/data/register-invalid-data.csv -r cli,htmlextra --reporter-htmlextra-export reports/data-driven-tests.html",
+    "test:bugs": "newman run postman/Courses-API-Bug-Hunting.postman_collection.json -e postman/Local.postman_environment.json -r cli,htmlextra --reporter-htmlextra-export reports/bug-hunting.html",
+    "test:all": "npm test && npm run test:data"
+  },
+  "devDependencies": {
+    "json-server": "0.17.4",
+    "json-server-auth": "2.1.0",
+    "newman": "^6.2.1",
+    "newman-reporter-htmlextra": "^1.23.1",
+    "wait-on": "^8.0.5"
+  }
+}

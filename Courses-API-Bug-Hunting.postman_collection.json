@@ -1,0 +1,531 @@
+{
+  "info": {
+    "_postman_id": "50416f8a-157a-434f-bc56-4e1dd658f294",
+    "name": "Courses API - Bug Hunting",
+    "description": "Tests that describe the expected (correct) behaviour. Each failing test is a confirmed bug, documented in docs/bug-reports.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "52589317",
+    "_collection_link": "https://go.postman.co/collection/52589317-50416f8a-157a-434f-bc56-4e1dd658f294?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Setup - register a tester",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set(\"email\", \"bug.hunter.\" + Date.now() + \"@test.com\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.environment.set(\"token\", pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "register"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "BUG-01 - Users list is public",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Anyone can read all users without logging in",
+              "pm.test(\"BUG-01: the users list requires authentication (401 or 403)\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+              "});",
+              "",
+              "pm.test(\"BUG-01: password hashes are never returned\", function () {",
+              "    pm.expect(pm.response.text()).to.not.include(\"password\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "BUG-02 - Existing id causes a server error",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Sending an id that already exists crashes the request",
+              "pm.test(\"BUG-02: the API returns a client error (400 or 409), not 500\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([400, 409]);",
+              "});",
+              "",
+              "pm.test(\"BUG-02: no internal error details are exposed\", function () {",
+              "    pm.expect(pm.response.text()).to.not.include(\"node_modules\");",
+              "});",
+              "",
+              "// Clean up: delete the course if the API created it",
+              "if (pm.response.code === 201 && pm.response.json().id) {",
+              "    pm.sendRequest({",
+              "        url: pm.environment.get(\"baseUrl\") + \"/courses/\" + pm.response.json().id,",
+              "        method: \"DELETE\",",
+              "        header: { Authorization: \"Bearer \" + pm.environment.get(\"token\") }",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": 1,\n  \"title\": \"Duplicate id\",\n  \"price\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/courses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "courses"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "BUG-03 - Login reveals if an email is registered",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// A different message for unknown emails lets attackers find valid accounts",
+              "pm.test(\"BUG-03: the message does not reveal that the email is not registered\", function () {",
+              "    pm.expect(pm.response.json()).to.not.eql(\"Cannot find user\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"not.registered@test.com\",\n  \"password\": \"Test@1234\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "BUG-04 - Course with an empty body is accepted",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// An empty course should not be created",
+              "pm.test(\"BUG-04: the API rejects the request with 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "",
+              "// Clean up: delete the course if the API created it",
+              "if (pm.response.code === 201 && pm.response.json().id) {",
+              "    pm.sendRequest({",
+              "        url: pm.environment.get(\"baseUrl\") + \"/courses/\" + pm.response.json().id,",
+              "        method: \"DELETE\",",
+              "        header: { Authorization: \"Bearer \" + pm.environment.get(\"token\") }",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/courses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "courses"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "BUG-05 - Course without a title is accepted",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Title is a required field",
+              "pm.test(\"BUG-05: the API rejects the request with 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "",
+              "// Clean up: delete the course if the API created it",
+              "if (pm.response.code === 201 && pm.response.json().id) {",
+              "    pm.sendRequest({",
+              "        url: pm.environment.get(\"baseUrl\") + \"/courses/\" + pm.response.json().id,",
+              "        method: \"DELETE\",",
+              "        header: { Authorization: \"Bearer \" + pm.environment.get(\"token\") }",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"instructor\": \"Maram\",\n  \"price\": 100\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/courses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "courses"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "BUG-06 - Course with a negative price is accepted",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Price cannot be negative",
+              "pm.test(\"BUG-06: the API rejects the request with 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "",
+              "// Clean up: delete the course if the API created it",
+              "if (pm.response.code === 201 && pm.response.json().id) {",
+              "    pm.sendRequest({",
+              "        url: pm.environment.get(\"baseUrl\") + \"/courses/\" + pm.response.json().id,",
+              "        method: \"DELETE\",",
+              "        header: { Authorization: \"Bearer \" + pm.environment.get(\"token\") }",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Negative price\",\n  \"price\": -50\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/courses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "courses"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "BUG-07 - Course with a text price is accepted",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Price must be a number",
+              "pm.test(\"BUG-07: the API rejects the request with 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "",
+              "// Clean up: delete the course if the API created it",
+              "if (pm.response.code === 201 && pm.response.json().id) {",
+              "    pm.sendRequest({",
+              "        url: pm.environment.get(\"baseUrl\") + \"/courses/\" + pm.response.json().id,",
+              "        method: \"DELETE\",",
+              "        header: { Authorization: \"Bearer \" + pm.environment.get(\"token\") }",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Text price\",\n  \"price\": \"free\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/courses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "courses"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "BUG-08 - Email without domain ending is accepted",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set(\"invalidEmail\", \"maram\" + Date.now() + \"@test\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"BUG-08: invalid email is rejected with 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "",
+              "pm.test(\"BUG-08: error message says the email format is invalid\", function () {",
+              "    pm.expect(pm.response.json()).to.eql(\"Email format is invalid\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"email\": \"{{invalidEmail}}\",\r\n  \"password\": \"{{password}}\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "register"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}
